@@ -37,9 +37,9 @@ jobs:
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleAfatDebug --no-daemon --console=plain --info
+          ./gradlew assembleAfatRelease --no-daemon --console=plain --info
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: StarGram-APK
-          path: TMessagesProj/build/outputs/apk/afat/debug/*.apk
+          path: TMessagesProj/build/outputs/apk/afat/release/*.apk
