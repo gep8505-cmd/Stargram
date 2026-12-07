@@ -142,13 +142,17 @@ async function handleTelegram(request, env, ctx) {
     const code = await issueCode(env, user);
 
     ctx.waitUntil((async () => {
-      await new Promise(resolve => setTimeout(resolve, 3000));
       await telegram(env, "sendMessage", {
         chat_id: message.chat.id,
-        text:
-          "⭐ Добро пожаловать в StarGram!\\n\\n" +
-          "Твой постоянный номер: " + user.virtual_number + "\\n\\n" +
-          "Код входа: " + code + "\\n\\n" +
+        text: "⭐ Добро пожаловать в StarGram!\n\n" +
+          "Твой постоянный номер: " + user.virtual_number
+      });
+
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      await telegram(env, "sendMessage", {
+        chat_id: message.chat.id,
+        text: "🔐 Код входа: " + code + "\n\n" +
           "Код действует 5 минут. Никому его не сообщай."
       });
     })().catch(() => {}));
