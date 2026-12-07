@@ -137,6 +137,11 @@
             android:name="com.google.android.maps.v2.API_KEY"
             android:value="@string/MAPS_V2_API" />
 
+        <activity
+            android:name="org.telegram.ui.StarGramLoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TMessages.Start" />
+
         <activity-alias
             android:name="com.exteragram.messenger.DefaultIcon"
             android:enabled="true"
