@@ -335,6 +335,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (getSharedPreferences("StarGramAuth", MODE_PRIVATE)
+                .getBoolean("enabled", true)) {
+            Intent starGramIntent = new Intent(this, StarGramLoginActivity.class);
+            startActivity(starGramIntent);
+            finish();
+            return;
+        }
+
         if (BuildVars.DEBUG_VERSION) {
             StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
                     .detectLeakedClosableObjects()
