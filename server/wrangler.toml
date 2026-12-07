@@ -1,0 +1,8 @@
+name = "stargram-auth"
+main = "src/index.js"
+compatibility_date = "2026-12-07"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stargram-db"
+database_id = "ВСТАВИМ_ID_ПОСЛЕ_СОЗДАНИЯ_БАЗЫ"
