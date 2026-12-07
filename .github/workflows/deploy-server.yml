@@ -50,3 +50,14 @@ jobs:
           CODE_PEPPER: ${{ secrets.CODE_PEPPER }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Register Telegram webhook
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --data-urlencode "url=https://stargram-auth.gep8505.workers.dev/telegram/webhook" \
+            --data-urlencode "secret_token=${BOT_WEBHOOK_SECRET}" \
+            "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook"
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BOT_WEBHOOK_SECRET: ${{ secrets.BOT_WEBHOOK_SECRET }}
