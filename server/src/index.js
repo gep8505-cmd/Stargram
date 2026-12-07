@@ -31,10 +31,15 @@ async function telegram(env, method, data) {
   );
 
   if (!response.ok) {
-    throw new Error("Telegram API error");
+    throw new Error("Telegram HTTP error");
   }
 
-  return response.json();
+  const result = await response.json();
+  if (!result.ok) {
+    throw new Error("Telegram API rejected request");
+  }
+
+  return result;
 }
 
 async function getOrCreateUser(env, telegramId) {
@@ -74,26 +79,38 @@ async function getOrCreateUser(env, telegramId) {
 }
 
 async function issueCode(env, user) {
-  const code = String(
-    crypto.getRandomValues(new Uint32Array(1))[0] % 1000000
-  ).padStart(6, "0");
+  const now = Date.now();
+
+  const previous = await env.DB.prepare(
+    "SELECT sent_at FROM login_codes WHERE virtual_number = ?"
+  ).bind(user.virtual_number).first();
+
+  if (previous && now - previous.sent_at < 60000) {
+    throw new Error("Please wait before requesting another code");
+  }
+
+  const random = crypto.getRandomValues(new Uint32Array(1))[0];
+  const code = String(Math.floor(random / 4295)).padStart(6, "0");
 
   const codeHash = await hash(
     `${user.virtual_number}:${code}:${env.CODE_PEPPER}`
   );
 
-  const now = Date.now();
-
   await env.DB.prepare(
-    `INSERT OR REPLACE INTO login_codes
-    (virtual_number, code_hash, expires_at, attempts, sent_at)
-    VALUES (?, ?, ?, 0, ?)`
+    `INSERT INTO login_codes
+      (virtual_number, code_hash, expires_at, attempts, sent_at)
+     VALUES (?, ?, ?, 0, ?)
+     ON CONFLICT(virtual_number) DO UPDATE SET
+       code_hash = excluded.code_hash,
+       expires_at = excluded.expires_at,
+       attempts = 0,
+       sent_at = excluded.sent_at`
   ).bind(user.virtual_number, codeHash, now + 300000, now).run();
 
   return code;
 }
 
-async function handleTelegram(request, env) {
+async function handleTelegram(request, env, ctx) {
   const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
 
   if (!secret || secret !== env.BOT_WEBHOOK_SECRET) {
@@ -103,7 +120,13 @@ async function handleTelegram(request, env) {
   const update = await request.json();
   const message = update.message;
 
-  if (!message || !message.from || !message.chat) {
+  if (
+    !message ||
+    !message.from ||
+    !message.from.id ||
+    !message.chat ||
+    message.chat.type !== "private"
+  ) {
     return json({ ok: true });
   }
 
@@ -118,16 +141,17 @@ async function handleTelegram(request, env) {
     const user = await getOrCreateUser(env, String(message.from.id));
     const code = await issueCode(env, user);
 
-    await new Promise(resolve => setTimeout(resolve, 3000));
-
-    await telegram(env, "sendMessage", {
-      chat_id: message.chat.id,
-      text:
-        "⭐ Добро пожаловать в StarGram!\n\n" +
-        "Твой постоянный номер: " + user.virtual_number + "\n\n" +
-        "Код входа: " + code + "\n\n" +
-        "Код действует 5 минут. Никому его не сообщай."
-    });
+    ctx.waitUntil((async () => {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      await telegram(env, "sendMessage", {
+        chat_id: message.chat.id,
+        text:
+          "⭐ Добро пожаловать в StarGram!\\n\\n" +
+          "Твой постоянный номер: " + user.virtual_number + "\\n\\n" +
+          "Код входа: " + code + "\\n\\n" +
+          "Код действует 5 минут. Никому его не сообщай."
+      });
+    })().catch(() => {}));
   } catch (e) {
     return json({ error: "Could not process login" }, 500);
   }
@@ -229,7 +253,7 @@ async function getMe(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
@@ -245,7 +269,7 @@ export default {
     }
 
     if (url.pathname === "/telegram/webhook" && request.method === "POST") {
-      return handleTelegram(request, env);
+      return handleTelegram(request, env, ctx);
     }
 
     if (url.pathname === "/auth/verify" && request.method === "POST") {
